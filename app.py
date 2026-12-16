@@ -126,7 +126,7 @@ class Aplicativo:
         ttk.Label(topo, image=self.imagem).pack(side="left", padx=(0, 14))
         ttk.Label(topo, text="Teclado Virtual", style="Titulo.TLabel").pack(anchor="w")
         ttk.Label(
-            topo, text="Inicie a contagem e clique no campo que vai receber o texto.", foreground=CINZA
+            topo, text="Clique em Enviar e depois no campo que vai receber o texto.", foreground=CINZA
         ).pack(anchor="w")
 
         barra = ttk.Frame(painel)
@@ -172,7 +172,13 @@ class Aplicativo:
 
         opcoes = ttk.Frame(painel)
         opcoes.grid(row=4, sticky="ew")
-        self.atraso = self.opcao(opcoes, 0, "Contagem", ("2 s", "3 s", "5 s", "8 s", "10 s", "15 s"), 2)
+        self.usar_atraso = tk.BooleanVar(raiz, value=True)
+        self.flag_atraso = ttk.Checkbutton(
+            opcoes, text="Aguardar", variable=self.usar_atraso, command=self.atualizar
+        )
+        self.flag_atraso.grid(row=0, column=0, sticky="w", pady=(0, 6))
+        self.controles.append(self.flag_atraso)
+        self.atraso = self.opcao(opcoes, 0, None, ("2 s", "3 s", "5 s", "8 s", "10 s", "15 s"), 2)
         self.ritmo = self.opcao(
             opcoes, 1, "Velocidade", tuple(f"{n} carac./s" for n in (2, 5, 10, 15, 25, 40, 60)), 2
         )
@@ -199,7 +205,7 @@ class Aplicativo:
             row=1, column=0, sticky="w"
         )
         self.acao = ttk.Button(
-            rodape, text="Iniciar digitação", style="Acao.TButton", command=self.alternar, cursor="hand2"
+            rodape, text="Enviar", style="Acao.TButton", command=self.alternar, cursor="hand2"
         )
         self.acao.grid(row=0, column=1, rowspan=2, sticky="e")
         raiz.bind("<Escape>", lambda e: self.parar() if self.motor else None)
@@ -210,9 +216,10 @@ class Aplicativo:
     def opcao(self, pai, coluna, nome, valores, indice):
         pai.columnconfigure(coluna, weight=1)
         margem = (0, 14 if coluna < 2 else 0)
-        ttk.Label(pai, text=nome, style="Secao.TLabel").grid(
-            row=0, column=coluna, sticky="w", padx=margem, pady=(0, 6)
-        )
+        if nome:
+            ttk.Label(pai, text=nome, style="Secao.TLabel").grid(
+                row=0, column=coluna, sticky="w", padx=margem, pady=(0, 6)
+            )
         caixa = ttk.Combobox(pai, values=valores, state="readonly", width=(9, 13, 19)[coluna])
         caixa.grid(row=1, column=coluna, sticky="ew", padx=margem)
         caixa.current(indice)
@@ -246,6 +253,11 @@ class Aplicativo:
     def velocidade(self):
         return int(self.ritmo.get().split()[0])
 
+    def configurar_atraso(self):
+        ativo = self.usar_atraso.get()
+        self.atraso.state(["!disabled" if ativo else "disabled"])
+        self.acao.configure(text=f"Enviar em {self.atraso.get()}" if ativo else "Enviar")
+
     def atualizar(self, evento=None):
         if evento and evento.widget is self.editor:
             if not self.editor.edit_modified():
@@ -253,6 +265,7 @@ class Aplicativo:
             self.editor.edit_modified(False)
         if self.motor:
             return
+        self.configurar_atraso()
         texto = self.texto()
         n = len(texto)
         tempo = math.ceil(n / self.velocidade())
@@ -281,6 +294,7 @@ class Aplicativo:
         if self.motor:
             self.parar()
             return
+        clique = time.monotonic()
         self.conteudo = self.texto()
         if not self.conteudo:
             self.editor.focus_set()
@@ -305,7 +319,9 @@ class Aplicativo:
         self.acao.configure(text="Parar  (Esc)", style="Parar.TButton")
         self.indice = 0
         self.progresso.configure(value=0, maximum=len(self.conteudo))
-        self.proxima = time.monotonic() + int(self.atraso.get().split()[0])
+        espera = int(self.atraso.get().split()[0]) if self.usar_atraso.get() else 0
+        self.proxima = clique + espera
+        self.limite_destino = clique + 15
         self.passo()
 
     def passo(self):
@@ -322,7 +338,11 @@ class Aplicativo:
                 return
             if self.motor.destino is None:
                 if self.raiz.focus_displayof() is not None:
-                    raise InterruptedError("Clique em outra janela durante a contagem.")
+                    if not self.usar_atraso.get() and time.monotonic() < self.limite_destino:
+                        self.estado.configure(text="Clique no destino para começar.", foreground=ROXO)
+                        self.pendente = self.raiz.after(30, self.passo)
+                        return
+                    raise InterruptedError("Tempo esgotado. Escolha outra janela após clicar em Enviar.")
                 self.motor.destino = self.motor.foco()
             self.proxima = time.monotonic() + 1 / self.velocidade()
             self.motor.digitar(self.conteudo[self.indice])
@@ -352,7 +372,8 @@ class Aplicativo:
         for item in self.controles:
             item.state(["!disabled"])
         self.editor.configure(state="normal")
-        self.acao.configure(text="Iniciar digitação", style="Acao.TButton")
+        self.acao.configure(style="Acao.TButton")
+        self.configurar_atraso()
         self.estado.configure(text=motivo, foreground="#06735D" if sucesso else ERRO)
 
     def fechar(self):

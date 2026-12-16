@@ -19,7 +19,6 @@ class TesteJanela(unittest.TestCase):
         self.raiz = tk.Tk()
         self.app = Aplicativo(self.raiz)
         self.addCleanup(self.app.fechar)
-        self.app.atraso.current(0)
         self.app.ritmo.current(5)
         self.raiz.update()
         self.app.editor.focus_force()
@@ -30,12 +29,13 @@ class TesteJanela(unittest.TestCase):
         self.raiz.clipboard_append(texto)
         self.app.colar()
         self.raiz.update()
+        self.clique = time.monotonic()
         self.app.acao.invoke()
         self.assertIsNotNone(self.app.motor)
         self.assertTrue(self.app.perfil.instate(["disabled"]))
 
-    def aguardar(self, condicao):
-        prazo = time.monotonic() + 4
+    def aguardar(self, condicao, limite=4):
+        prazo = time.monotonic() + limite
         while time.monotonic() < prazo:
             self.raiz.update()
             if condicao():
@@ -63,6 +63,29 @@ class TesteJanela(unittest.TestCase):
             d.sync()
         finally:
             d.close()
+
+    def test_cinco_segundos_apos_enviar(self):
+        self.assertTrue(self.app.usar_atraso.get())
+        self.assertEqual(self.app.acao["text"], "Enviar em 5 s")
+        self.iniciar("a")
+        campo = self.destino()
+        self.assertTrue(self.app.flag_atraso.instate(["disabled"]))
+        self.aguardar(lambda: campo.get("1.0", "end-1c") == "a", limite=6)
+        decorrido = time.monotonic() - self.clique
+        self.assertGreaterEqual(decorrido, 5)
+        self.assertLess(decorrido, 6)
+
+    def test_sem_atraso_espera_destino(self):
+        self.app.flag_atraso.invoke()
+        self.assertTrue(self.app.atraso.instate(["disabled"]))
+        self.iniciar("b")
+        self.assertEqual(self.app.indice, 0)
+        campo = self.destino()
+        self.aguardar(lambda: campo.get("1.0", "end-1c") == "b", limite=1)
+        self.assertTrue(self.app.atraso.instate(["disabled"]))
+        self.app.flag_atraso.invoke()
+        self.assertTrue(self.app.atraso.instate(["!disabled", "readonly"]))
+        self.assertEqual(self.app.acao["text"], "Enviar em 5 s")
 
     def test_nao_digita_em_si_mesmo(self):
         self.iniciar("abc")

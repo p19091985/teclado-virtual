@@ -7,9 +7,9 @@ Aplicativo em Python com Tkinter e ttk para digitar texto na janela escolhida. E
 ## Como usar
 
 1. Copie o texto e clique em **Colar texto** ou escreva diretamente na caixa.
-2. Escolha a contagem, a velocidade e o teclado de destino. Comece com 5 segundos e 10 caracteres por segundo.
+2. A opção **Aguardar** vem marcada com **5 s**. Ajuste o tempo, a velocidade e o teclado de destino se desejar.
 3. Confira as quebras de linha. Com a opção **Enviar Enter** marcada, cada quebra pressiona Enter e cada tabulação pressiona Tab. Em chats e terminais isso pode enviar mensagens ou executar comandos. Desmarque a opção para substituir ambos por espaços.
-4. Clique em **Iniciar digitação** e, antes de a contagem terminar, clique no campo de destino.
+4. Clique em **Enviar em 5 s** e selecione o campo de destino. A contagem começa no clique em Enviar. Se desmarcar **Aguardar**, a digitação começa assim que outra janela receber o foco. Nesse modo, o envio é cancelado se você permanecer no Teclado Virtual por 15 segundos.
 5. Use **Esc** ou **Parar** para interromper. O aplicativo mantém o texto disponível para edição.
 
 A cada caractere o programa confere se o foco do X11 continua na mesma janela. Campos diferentes dentro de uma mesma janela podem compartilhar o foco do X11. Evite mudar de campo, aba ou janela durante a digitação. Desative o Caps Lock e solte as teclas modificadoras antes de começar.
